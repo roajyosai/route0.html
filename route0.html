@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>マップルート効率活用ツール（保存機能付き）</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #1a73e8;
+      --primary-dark: #1557b0;
+      --success: #188038;
+      --danger: #d93025;
+      --border: #d1d5db;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      margin: 0 0 12px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    .section-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin: 0 0 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: #e8f0fe;
+      color: var(--primary);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .point-row {
+      display: grid;
+      grid-template-columns: 1fr 1.6fr auto;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .save-bar {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    @media (max-width: 640px) {
+      .point-row, .save-bar {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+
+    input[type="text"]:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(26,115,232,0.15);
+    }
+
+    .waypoint-item {
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+      background: #fafafa;
+    }
+
+    .waypoint-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    button, .btn-link {
+      appearance: none;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { opacity: 0.92; }
+
+    .btn-outline {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-outline:hover { background: #f3f4f6; }
+
+    .btn-danger {
+      background: #fce8e6;
+      color: var(--danger);
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.8rem;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    .saved-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 420px;
+      overflow-y: auto;
+      margin-top: 10px;
+    }
+
+    .saved-item {
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 12px;
+      background: #f9fafb;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .saved-item.active {
+      border-color: var(--primary);
+      background: #f0f6ff;
+    }
+
+    .saved-title {
+      font-weight: 700;
+      font-size: 0.98rem;
+    }
+
+    .saved-meta {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .preview-panel {
+      display: none;
+      margin-top: 12px;
+      border-top: 2px solid #e5e7eb;
+      padding-top: 14px;
+    }
+
+    .preview-panel.open { display: block; }
+
+    .route-list {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 12px;
+    }
+
+    .route-list li {
+      padding: 8px 10px;
+      border-left: 3px solid var(--primary);
+      background: #f8fafc;
+      margin-bottom: 6px;
+      border-radius: 0 6px 6px 0;
+      font-size: 0.9rem;
+    }
+
+    .route-list li.start { border-left-color: #188038; }
+    .route-list li.goal { border-left-color: #d93025; }
+
+    .map-frame {
+      width: 100%;
+      height: 320px;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      background: #eef2f7;
+    }
+
+    .note {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .error-msg {
+      color: var(--danger);
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-top: 8px;
+      display: none;
+    }
+
+    .status-msg {
+      color: var(--success);
+      font-size: 0.86rem;
+      font-weight: 600;
+      margin-top: 8px;
+      min-height: 1.2em;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>マップルート効率活用ツール（保存・最大9経由地対応）</h1>
+
+    <!-- ルート保存バー -->
+    <div class="card">
+      <div class="section-title">
+        <span>現在のルート保存</span>
+        <span class="badge" id="editingBadge">新規作成中</span>
+      </div>
+      <div class="save-bar">
+        <input type="text" id="routeTitleInput" placeholder="ルート名（例：水戸方面Aコース／定期巡回1）" />
+        <button type="button" class="btn-primary" id="saveRouteBtn">名前を付けて保存</button>
+        <button type="button" class="btn-outline" id="overwriteRouteBtn" disabled>上書き保存</button>
+      </div>
+      <div id="statusMsg" class="status-msg"></div>
+    </div>
+
+    <!-- 出発地 -->
+    <div class="card">
+      <div class="section-title">
+        <span>出発地</span>
+        <span class="badge">START</span>
+      </div>
+      <div class="point-row">
+        <input type="text" id="originName" placeholder="名前（例：自宅・会社）" />
+        <input type="text" id="originAddr" placeholder="住所（例：茨城県東茨城郡城里町...）" />
+        <button type="button" class="btn-outline btn-sm" id="clearOriginBtn">クリア</button>
+      </div>
+    </div>
+
+    <!-- 経由地 -->
+    <div class="card">
+      <div class="section-title">
+        <span>経由地（最大9件）</span>
+        <span class="badge" id="wpCountBadge">0 / 9件</span>
+      </div>
+      <div id="waypointsContainer"></div>
+      <div class="toolbar">
+        <button type="button" class="btn-outline" id="addWaypointBtn">＋ 経由地を追加</button>
+        <button type="button" class="btn-outline" id="reverseRouteBtn">⇅ ルート順を反転</button>
+        <button type="button" class="btn-outline" id="newDraftBtn">新規入力へ切替</button>
+        <button type="button" class="btn-danger" id="resetAllBtn">すべてリセット</button>
+      </div>
+    </div>
+
+    <!-- 目的地 -->
+    <div class="card">
+      <div class="section-title">
+        <span>目的地</span>
+        <span class="badge">GOAL</span>
+      </div>
+      <div class="point-row">
+        <input type="text" id="destName" placeholder="名前（例：取引先・道の駅）" />
+        <input type="text" id="destAddr" placeholder="住所（例：茨城県水戸市...）" />
+        <button type="button" class="btn-outline btn-sm" id="clearDestBtn">クリア</button>
+      </div>
+    </div>
+
+    <!-- アクション & プレビュー展開 -->
+    <div class="card">
+      <div class="toolbar" style="margin-top: 0;">
+        <button type="button" class="btn-primary" id="togglePreviewBtn">地図を展開してプレビュー</button>
+        <button type="button" class="btn-success" id="quickNavBtn">すぐナビ開始</button>
+      </div>
+      <div id="errorMsg" class="error-msg"></div>
+
+      <div id="previewPanel" class="preview-panel">
+        <div class="section-title">
+          <span>ルートプレビュー確認</span>
+          <button type="button" class="btn-outline btn-sm" id="closePreviewBtn">プレビューを閉じる</button>
+        </div>
+
+        <ul id="routeSummaryList" class="route-list"></ul>
+
+        <div class="toolbar" style="margin-bottom: 12px;">
+          <button type="button" class="btn-success" id="startNavBtn">このルートでナビ開始（アプリ優先）</button>
+          <a id="openMapsWebLink" class="btn-link btn-outline" href="#" target="_blank" rel="noopener">Googleマップ（Web）で開く</a>
+          <button type="button" class="btn-outline" id="copyUrlBtn">ルートURLをコピー</button>
+        </div>
+
+        <iframe id="mapPreviewFrame" class="map-frame" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="ルートプレビュー地図"></iframe>
+        <div class="note">
+          ※ 埋め込みプレビュー内では直接ナビ起動ができないため、上の<strong>「このルートでナビ開始（アプリ優先）」</strong>ボタンから起動してください。
+        </div>
+      </div>
+    </div>
+
+    <!-- 保存済みルート一覧（数十件対応） -->
+    <div class="card">
+      <div class="section-title">
+        <span>保存済みルート一覧</span>
+        <span class="badge" id="savedCountBadge">0件</span>
+      </div>
+
+      <div class="point-row" style="grid-template-columns: 1fr auto auto;">
+        <input type="text" id="searchRoutesInput" placeholder="ルート名・住所・経由地名で検索..." />
+        <button type="button" class="btn-outline btn-sm" id="exportJsonBtn">JSON書き出し</button>
+        <label class="btn-outline btn-sm" style="margin:0;">
+          JSON読込
+          <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;" />
+        </label>
+      </div>
+
+      <div id="savedRoutesList" class="saved-list"></div>
+      <div class="note">
+        ※ 保存データはブラウザ内に保持されます。端末変更やブラウザデータ削除に備えて、定期的に「JSON書き出し」でバックアップしておくのがおすすめです。
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DRAFT_KEY = 'map_route_helper_draft_v2';
+    const SAVED_KEY = 'map_route_helper_saved_v2';
+    const MAX_WAYPOINTS = 9;
+
+    const routeTitleInput = document.getElementById('routeTitleInput');
+    const editingBadge = document.getElementById('editingBadge');
+    const overwriteRouteBtn = document.getElementById('overwriteRouteBtn');
+    const statusMsg = document.getElementById('statusMsg');
+
+    const originName = document.getElementById('originName');
+    const originAddr = document.getElementById('originAddr');
+    const destName = document.getElementById('destName');
+    const destAddr = document.getElementById('destAddr');
+    const waypointsContainer = document.getElementById('waypointsContainer');
+    const wpCountBadge = document.getElementById('wpCountBadge');
+    const errorMsg = document.getElementById('errorMsg');
+
+    const previewPanel = document.getElementById('previewPanel');
+    const routeSummaryList = document.getElementById('routeSummaryList');
+    const mapPreviewFrame = document.getElementById('mapPreviewFrame');
+    const openMapsWebLink = document.getElementById('openMapsWebLink');
+
+    const savedRoutesList = document.getElementById('savedRoutesList');
+    const savedCountBadge = document.getElementById('savedCountBadge');
+    const searchRoutesInput = document.getElementById('searchRoutesInput');
+
+    let waypoints = [];
+    let savedRoutes = [];
+    let currentEditingId = null;
+
+    function setStatus(msg) {
+      statusMsg.textContent = msg;
+      if (msg) {
+        clearTimeout(setStatus._timer);
+        setStatus._timer = setTimeout(() => { statusMsg.textContent = ''; }, 3000);
+      }
+    }
+
+    function updateEditingUI() {
+      const target = savedRoutes.find(r => r.id === currentEditingId);
+      if (target) {
+        editingBadge.textContent = `編集中：${target.title}`;
+        overwriteRouteBtn.disabled = false;
+      } else {
+        editingBadge.textContent = '新規作成中';
+        overwriteRouteBtn.disabled = true;
+      }
+    }
+
+    function saveDraft() {
+      const draft = {
+        id: currentEditingId,
+        title: routeTitleInput.value,
+        originName: originName.value,
+        originAddr: originAddr.value,
+        destName: destName.value,
+        destAddr: destAddr.value,
+        waypoints
+      };
+      try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch (e) {}
+    }
+
+    function loadDraft() {
+      try {
+        const raw = localStorage.getItem(DRAFT_KEY);
+        if (!raw) {
+          waypoints = [{ name: '', addr: '' }];
+          return;
+        }
+        const d = JSON.parse(raw);
+        currentEditingId = d.id || null;
+        routeTitleInput.value = d.title || '';
+        originName.value = d.originName || '';
+        originAddr.value = d.originAddr || '';
+        destName.value = d.destName || '';
+        destAddr.value = d.destAddr || '';
+        waypoints = Array.isArray(d.waypoints) ? d.waypoints.slice(0, MAX_WAYPOINTS) : [];
+      } catch (e) {
+        waypoints = [{ name: '', addr: '' }];
+      }
+    }
+
+    function saveSavedRoutes() {
+      try { localStorage.setItem(SAVED_KEY, JSON.stringify(savedRoutes)); } catch (e) {}
+    }
+
+    function loadSavedRoutes() {
+      try {
+        const raw = localStorage.getItem(SAVED_KEY);
+        savedRoutes = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(savedRoutes)) savedRoutes = [];
+      } catch (e) {
+        savedRoutes = [];
+      }
+    }
+
+    function renderWaypoints() {
+      waypointsContainer.innerHTML = '';
+      wpCountBadge.textContent = `${waypoints.length} / ${MAX_WAYPOINTS}件`;
+
+      waypoints.forEach((wp, idx) => {
+        const item = document.createElement('div');
+        item.className = 'waypoint-item';
+
+        const header = document.createElement('div');
+        header.className = 'waypoint-header';
+        header.innerHTML = `<span>経由地 ${idx + 1}</span>`;
+
+        const actions = document.createElement('div');
+        actions.className = 'row-actions';
+
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.className = 'btn-outline btn-sm';
+        upBtn.textContent = '↑';
+        upBtn.disabled = idx === 0;
+        upBtn.onclick = () => {
+          [waypoints[idx - 1], waypoints[idx]] = [waypoints[idx], waypoints[idx - 1]];
+          renderWaypoints();
+          saveDraft();
+        };
+
+        const downBtn = document.createElement('button');
+        downBtn.type = 'button';
+        downBtn.className = 'btn-outline btn-sm';
+        downBtn.textContent = '↓';
+        downBtn.disabled = idx === waypoints.length - 1;
+        downBtn.onclick = () => {
+          [waypoints[idx + 1], waypoints[idx]] = [waypoints[idx], waypoints[idx + 1]];
+          renderWaypoints();
+          saveDraft();
+        };
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-danger btn-sm';
+        delBtn.textContent = '削除';
+        delBtn.onclick = () => {
+          waypoints.splice(idx, 1);
+          renderWaypoints();
+          saveDraft();
+        };
+
+        actions.append(upBtn, downBtn, delBtn);
+        header.appendChild(actions);
+
+        const row = document.createElement('div');
+        row.className = 'point-row';
+        row.style.marginBottom = '0';
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.placeholder = `経由地${idx + 1} 名前`;
+        nameInput.value = wp.name || '';
+        nameInput.oninput = (e) => { waypoints[idx].name = e.target.value; saveDraft(); };
+
+        const addrInput = document.createElement('input');
+        addrInput.type = 'text';
+        addrInput.placeholder = `経由地${idx + 1} 住所`;
+        addrInput.value = wp.addr || '';
+        addrInput.oninput = (e) => { waypoints[idx].addr = e.target.value; saveDraft(); };
+
+        row.append(nameInput, addrInput);
+        item.append(header, row);
+        waypointsContainer.appendChild(item);
+      });
+    }
+
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      errorMsg.style.display = msg ? 'block' : 'none';
+    }
+
+    function getRouteData() {
+      const validWaypoints = waypoints
+        .map((w, i) => ({
+          name: (w.name || '').trim() || `経由地${i + 1}`,
+          addr: (w.addr || '').trim()
+        }))
+        .filter(w => w.addr.length > 0);
+
+      return {
+        title: (routeTitleInput.value || '').trim() || `ルート（${new Date().toLocaleDateString('ja-JP')}）`,
+        originName: originName.value.trim() || '出発地',
+        originAddr: originAddr.value.trim(),
+        destName: destName.value.trim() || '目的地',
+        destAddr: destAddr.value.trim(),
+        waypoints: validWaypoints,
+        rawWaypoints: waypoints.map(w => ({ name: w.name || '', addr: w.addr || '' }))
+      };
+    }
+
+    function buildUrls(route) {
+      const originParam = route.originAddr ? `&origin=${encodeURIComponent(route.originAddr)}` : '';
+      const destParam = `&destination=${encodeURIComponent(route.destAddr)}`;
+      const wpParam = route.waypoints.length > 0
+        ? `&waypoints=${route.waypoints.map(w => encodeURIComponent(w.addr)).join('|')}`
+        : '';
+
+      const baseQuery = `?api=1${originParam}${destParam}${wpParam}&travelmode=driving&dir_action=navigate`;
+      const webUrl = `https://www.google.com/maps/dir/${baseQuery}`;
+      const androidIntentUrl =
+        `intent://www.google.com/maps/dir/${baseQuery}` +
+        `#Intent;scheme=https;package=com.google.android.apps.maps;end`;
+
+      const embedTarget = route.originAddr || route.destAddr;
+      const embedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(embedTarget)}&output=embed`;
+      return { webUrl, androidIntentUrl, embedUrl };
+    }
+
+    function updatePreview() {
+      const route = getRouteData();
+      if (!route.destAddr) {
+        showError('目的地の住所を入力してください。');
+        return false;
+      }
+      showError('');
+      routeSummaryList.innerHTML = '';
+
+      if (route.originAddr) {
+        const li = document.createElement('li');
+        li.className = 'start';
+        li.textContent = `出発：${route.originName}（${route.originAddr}）`;
+        routeSummaryList.appendChild(li);
+      }
+      route.waypoints.forEach((wp, i) => {
+        const li = document.createElement('li');
+        li.textContent = `経由${i + 1}：${wp.name}（${wp.addr}）`;
+        routeSummaryList.appendChild(li);
+      });
+      const goalLi = document.createElement('li');
+      goalLi.className = 'goal';
+      goalLi.textContent = `目的：${route.destName}（${route.destAddr}）`;
+      routeSummaryList.appendChild(goalLi);
+
+      const { webUrl, embedUrl } = buildUrls(route);
+      openMapsWebLink.href = webUrl;
+      mapPreviewFrame.src = embedUrl;
+      previewPanel.classList.add('open');
+      previewPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return true;
+    }
+
+    function launchNavigation() {
+      const route = getRouteData();
+      if (!route.destAddr) {
+        showError('目的地の住所を入力してください。');
+        return;
+      }
+      showError('');
+      const { webUrl, androidIntentUrl } = buildUrls(route);
+      if (/Android/i.test(navigator.userAgent)) {
+        window.location.href = androidIntentUrl;
+        setTimeout(() => { window.open(webUrl, '_blank', 'noopener'); }, 1200);
+      } else {
+        window.open(webUrl, '_blank', 'noopener');
+      }
+    }
+
+    function renderSavedRoutes() {
+      const q = (searchRoutesInput.value || '').trim().toLowerCase();
+      savedCountBadge.textContent = `${savedRoutes.length}件`;
+
+      const filtered = savedRoutes.filter(r => {
+        if (!q) return true;
+        const hay = [
+          r.title,
+          r.originName, r.originAddr,
+          r.destName, r.destAddr,
+          ...(r.rawWaypoints || []).flatMap(w => [w.name, w.addr])
+        ].join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+
+      savedRoutesList.innerHTML = '';
+      if (filtered.length === 0) {
+        savedRoutesList.innerHTML = '<div class="note">該当する保存ルートはありません。</div>';
+        return;
+      }
+
+      filtered.forEach(route => {
+        const el = document.createElement('div');
+        el.className = 'saved-item' + (route.id === currentEditingId ? ' active' : '');
+
+        const info = document.createElement('div');
+        const wpCount = (route.rawWaypoints || []).filter(w => (w.addr || '').trim()).length;
+        info.innerHTML = `
+          <div class="saved-title">${escapeHtml(route.title)}</div>
+          <div class="saved-meta">
+            出発: ${escapeHtml(route.originName || route.originAddr || '未設定')} ／
+            経由: ${wpCount}件 ／
+            目的: ${escapeHtml(route.destName || route.destAddr || '未設定')}
+          </div>
+        `;
+
+        const actions = document.createElement('div');
+        actions.className = 'row-actions';
+
+        const loadBtn = document.createElement('button');
+        loadBtn.type = 'button';
+        loadBtn.className = 'btn-primary btn-sm';
+        loadBtn.textContent = '読込';
+        loadBtn.onclick = () => loadRouteToForm(route.id);
+
+        const navBtn = document.createElement('button');
+        navBtn.type = 'button';
+        navBtn.className = 'btn-success btn-sm';
+        navBtn.textContent = 'ナビ開始';
+        navBtn.onclick = () => {
+          loadRouteToForm(route.id);
+          launchNavigation();
+        };
+
+        const dupBtn = document.createElement('button');
+        dupBtn.type = 'button';
+        dupBtn.className = 'btn-outline btn-sm';
+        dupBtn.textContent = '複製';
+        dupBtn.onclick = () => duplicateRoute(route.id);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-danger btn-sm';
+        delBtn.textContent = '削除';
+        delBtn.onclick = () => deleteRoute(route.id);
+
+        actions.append(loadBtn, navBtn, dupBtn, delBtn);
+        el.append(info, actions);
+        savedRoutesList.appendChild(el);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function loadRouteToForm(id) {
+      const r = savedRoutes.find(item => item.id === id);
+      if (!r) return;
+      currentEditingId = r.id;
+      routeTitleInput.value = r.title || '';
+      originName.value = r.originName || '';
+      originAddr.value = r.originAddr || '';
+      destName.value = r.destName || '';
+      destAddr.value = r.destAddr || '';
+      waypoints = Array.isArray(r.rawWaypoints) && r.rawWaypoints.length > 0
+        ? r.rawWaypoints.slice(0, MAX_WAYPOINTS).map(w => ({ name: w.name || '', addr: w.addr || '' }))
+        : [{ name: '', addr: '' }];
+      renderWaypoints();
+      updateEditingUI();
+      renderSavedRoutes();
+      saveDraft();
+      setStatus(`「${r.title}」を読み込みました。`);
+    }
+
+    function duplicateRoute(id) {
+      const r = savedRoutes.find(item => item.id === id);
+      if (!r) return;
+      const copy = {
+        ...JSON.parse(JSON.stringify(r)),
+        id: 'rt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        title: `${r.title}（コピー）`,
+        updatedAt: Date.now()
+      };
+      savedRoutes.unshift(copy);
+      saveSavedRoutes();
+      renderSavedRoutes();
+      setStatus(`「${copy.title}」を複製しました。`);
+    }
+
+    function deleteRoute(id) {
+      const r = savedRoutes.find(item => item.id === id);
+      if (!r) return;
+      if (!confirm(`「${r.title}」を削除しますか？`)) return;
+      savedRoutes = savedRoutes.filter(item => item.id !== id);
+      if (currentEditingId === id) currentEditingId = null;
+      saveSavedRoutes();
+      updateEditingUI();
+      renderSavedRoutes();
+      saveDraft();
+      setStatus(`「${r.title}」を削除しました。`);
+    }
+
+    document.getElementById('saveRouteBtn').onclick = () => {
+      const data = getRouteData();
+      if (!data.destAddr) {
+        showError('保存する前に目的地の住所を入力してください。');
+        return;
+      }
+      showError('');
+      const newRecord = {
+        id: 'rt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        title: data.title,
+        originName: data.originName,
+        originAddr: data.originAddr,
+        destName: data.destName,
+        destAddr: data.destAddr,
+        rawWaypoints: data.rawWaypoints,
+        updatedAt: Date.now()
+      };
+      savedRoutes.unshift(newRecord);
+      currentEditingId = newRecord.id;
+      saveSavedRoutes();
+      updateEditingUI();
+      renderSavedRoutes();
+      saveDraft();
+      setStatus(`「${newRecord.title}」を新規保存しました。`);
+    };
+
+    overwriteRouteBtn.onclick = () => {
+      if (!currentEditingId) return;
+      const idx = savedRoutes.findIndex(r => r.id === currentEditingId);
+      if (idx === -1) return;
+      const data = getRouteData();
+      savedRoutes[idx] = {
+        ...savedRoutes[idx],
+        title: data.title,
+        originName: data.originName,
+        originAddr: data.originAddr,
+        destName: data.destName,
+        destAddr: data.destAddr,
+        rawWaypoints: data.rawWaypoints,
+        updatedAt: Date.now()
+      };
+      saveSavedRoutes();
+      updateEditingUI();
+      renderSavedRoutes();
+      saveDraft();
+      setStatus(`「${data.title}」を上書き保存しました。`);
+    };
+
+    document.getElementById('newDraftBtn').onclick = () => {
+      currentEditingId = null;
+      routeTitleInput.value = '';
+      updateEditingUI();
+      renderSavedRoutes();
+      saveDraft();
+      setStatus('新規作成モードに切り替えました。');
+    };
+
+    document.getElementById('exportJsonBtn').onclick = () => {
+      const blob = new Blob([JSON.stringify(savedRoutes, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `map_routes_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatus('JSONファイルを書き出しました。');
+    };
+
+    document.getElementById('importJsonInput').onchange = async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        if (!Array.isArray(parsed)) throw new Error('形式が不正です');
+        const normalized = parsed.map(r => ({
+          id: r.id || ('rt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+          title: r.title || '無題ルート',
+          originName: r.originName || '',
+          originAddr: r.originAddr || '',
+          destName: r.destName || '',
+          destAddr: r.destAddr || '',
+          rawWaypoints: Array.isArray(r.rawWaypoints) ? r.rawWaypoints.slice(0, MAX_WAYPOINTS) : [],
+          updatedAt: r.updatedAt || Date.now()
+        }));
+        const existingIds = new Set(savedRoutes.map(r => r.id));
+        const merged = [...normalized.filter(r => !existingIds.has(r.id)), ...savedRoutes];
+        savedRoutes = merged;
+        saveSavedRoutes();
+        renderSavedRoutes();
+        setStatus(`${normalized.length}件のルートを読み込みました。`);
+      } catch (err) {
+        alert('JSONの読み込みに失敗しました。形式を確認してください。');
+      } finally {
+        e.target.value = '';
+      }
+    };
+
+    searchRoutesInput.oninput = renderSavedRoutes;
+
+    [routeTitleInput, originName, originAddr, destName, destAddr].forEach(el => {
+      el.addEventListener('input', saveDraft);
+    });
+
+    document.getElementById('clearOriginBtn').onclick = () => { originName.value = ''; originAddr.value = ''; saveDraft(); };
+    document.getElementById('clearDestBtn').onclick = () => { destName.value = ''; destAddr.value = ''; saveDraft(); };
+
+    document.getElementById('addWaypointBtn').onclick = () => {
+      if (waypoints.length >= MAX_WAYPOINTS) {
+        alert(`経由地は最大${MAX_WAYPOINTS}件まで追加できます。`);
+        return;
+      }
+      waypoints.push({ name: '', addr: '' });
+      renderWaypoints();
+      saveDraft();
+    };
+
+    document.getElementById('reverseRouteBtn').onclick = () => {
+      [originName.value, destName.value] = [destName.value, originName.value];
+      [originAddr.value, destAddr.value] = [destAddr.value, originAddr.value];
+      waypoints.reverse();
+      renderWaypoints();
+      saveDraft();
+      if (previewPanel.classList.contains('open')) updatePreview();
+    };
+
+    document.getElementById('resetAllBtn').onclick = () => {
+      if (!confirm('入力中の内容をリセットしますか？（保存済みルートは消えません）')) return;
+      currentEditingId = null;
+      routeTitleInput.value = '';
+      originName.value = '';
+      originAddr.value = '';
+      destName.value = '';
+      destAddr.value = '';
+      waypoints = [{ name: '', addr: '' }];
+      previewPanel.classList.remove('open');
+      showError('');
+      renderWaypoints();
+      updateEditingUI();
+      renderSavedRoutes();
+      saveDraft();
+    };
+
+    document.getElementById('togglePreviewBtn').onclick = updatePreview;
+    document.getElementById('closePreviewBtn').onclick = () => previewPanel.classList.remove('open');
+    document.getElementById('startNavBtn').onclick = launchNavigation;
+    document.getElementById('quickNavBtn').onclick = launchNavigation;
+
+    document.getElementById('copyUrlBtn').onclick = async () => {
+      const route = getRouteData();
+      if (!route.destAddr) return;
+      const { webUrl } = buildUrls(route);
+      try {
+        await navigator.clipboard.writeText(webUrl);
+        setStatus('ルートURLをコピーしました。');
+      } catch (e) {
+        prompt('以下をコピーしてください：', webUrl);
+      }
+    };
+
+    // 初期化
+    loadSavedRoutes();
+    loadDraft();
+    renderWaypoints();
+    updateEditingUI();
+    renderSavedRoutes();
+  </script>
+</body>
+</html>
